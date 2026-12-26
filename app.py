@@ -8,6 +8,7 @@ insights & recommendations report.
 import io
 import os
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
@@ -171,7 +172,18 @@ with tabs[2]:
     df_pred, summary = volume_decomposition(fit_result)
     st.subheader("Base vs. promotion incremental volume, by year")
     st.dataframe(summary.round(2), use_container_width=True)
-    st.bar_chart(summary[["MMM_Base_EQ", "MMM_Promo_Incr_EQ"]])
+    stack = (summary[["MMM_Base_EQ", "MMM_Promo_Incr_EQ"]]
+             .rename(columns={"MMM_Base_EQ": "Base", "MMM_Promo_Incr_EQ": "Promo incremental"})
+             .reset_index().melt(id_vars="year", var_name="Component", value_name="EQ volume"))
+    stack["order"] = (stack["Component"] != "Base").astype(int)  # 0 = Base, drawn at the bottom
+    st.altair_chart(alt.Chart(stack).mark_bar().encode(
+        x=alt.X("year:O", title="Year"),
+        y=alt.Y("EQ volume:Q", stack="zero"),
+        color=alt.Color("Component:N", scale=alt.Scale(domain=["Base", "Promo incremental"],
+                                                       range=["#1f3864", "#f28e2b"])),
+        order=alt.Order("order:Q"),
+        tooltip=["year:O", "Component:N", alt.Tooltip("EQ volume:Q", format=",.0f")],
+    ), use_container_width=True)
 
     years = sorted(df_pred["week"].dt.year.unique().tolist())
     if len(years) >= 2:
