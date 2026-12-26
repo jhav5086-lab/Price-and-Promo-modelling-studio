@@ -184,7 +184,16 @@ def _fit(Xv: np.ndarray, yv: np.ndarray, alpha: float) -> np.ndarray:
     reg_eye[0, 0] = 0.0  # never penalize the intercept
     X_aug = np.vstack([Xv, reg_eye])
     y_aug = np.concatenate([yv, np.zeros(Xv.shape[1])])
-    return lsq_linear(X_aug, y_aug, bounds=(LOWER_BOUNDS, UPPER_BOUNDS)).x
+    coefs = lsq_linear(X_aug, y_aug, bounds=(LOWER_BOUNDS, UPPER_BOUNDS)).x
+    # A driver that never changes has no estimable effect: hold it at zero and
+    # let the intercept absorb it.
+    flat = np.ptp(Xv, axis=0) == 0
+    flat[0] = False
+    if flat.any():
+        coefs = np.zeros(Xv.shape[1])
+        keep = ~flat
+        coefs[keep] = lsq_linear(X_aug[:, keep], y_aug, bounds=(np.asarray(LOWER_BOUNDS)[keep], np.asarray(UPPER_BOUNDS)[keep])).x
+    return coefs
 
 
 def _walk_forward_folds(n: int, min_train_weeks: int = 52, n_folds: int = 5):
@@ -203,7 +212,9 @@ def _walk_forward_folds(n: int, min_train_weeks: int = 52, n_folds: int = 5):
 
 def fit_model(df: pd.DataFrame, alpha: float | None = None, min_train_weeks: int = 52):
     """Fits the sign-constrained MMM. If alpha is None, selects it via walk-forward CV."""
-    X_df = sm.add_constant(df[FEATURES])
+    # has_constant="add": without it, any flat column (e.g. ACV stuck at 99) makes
+    # statsmodels skip the intercept and the fit crashes.
+    X_df = sm.add_constant(df[FEATURES], has_constant="add")
     y = df["log_eq_vol"].values
     n = len(df)
 
