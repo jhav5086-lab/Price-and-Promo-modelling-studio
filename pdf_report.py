@@ -106,6 +106,28 @@ def _fit_chart(df: pd.DataFrame, r2: float, mape: float):
     return _save_chart(fig)
 
 
+def _stacked_chart(summary: pd.DataFrame):
+    """Base volume at the bottom, promo incremental stacked on top (in millions)."""
+    years = [str(y) for y in summary.index]
+    base = summary["MMM_Base_EQ"] / 1e6
+    incr = summary["MMM_Promo_Incr_EQ"] / 1e6
+    fig, ax = plt.subplots(figsize=(7.6, 3.4))
+    b1 = ax.bar(years, base, width=0.5, color="#1f3864", label="Base")
+    b2 = ax.bar(years, incr, width=0.5, bottom=base, color="#f28e2b", label="Promo incremental")
+    total = base + incr
+    ax.bar_label(b1, labels=[f"{v:,.1f}M" for v in base], label_type="center", color="white", fontsize=8)
+    ax.bar_label(b2, labels=[f"{v:,.1f}M ({v / t:.1%})" for v, t in zip(incr, total)], label_type="center", fontsize=8)
+    for i, t in enumerate(total):
+        ax.text(i, t, f"Total {t:,.1f}M", ha="center", va="bottom", fontsize=8, fontweight="bold")
+    ax.set_ylim(0, total.max() * 1.15)
+    ax.set_ylabel("EQ volume (millions)", fontsize=8)
+    ax.set_title("Base vs. Promo Incremental Volume (model estimate)", fontsize=10)
+    ax.legend(fontsize=8, loc="center left", bbox_to_anchor=(1.01, 0.5))
+    ax.tick_params(labelsize=8)
+    fig.tight_layout()
+    return _save_chart(fig)
+
+
 def _waterfall_chart(due_to, total_from, total_to, year_from, year_to):
     labels = [str(year_from)] + list(due_to.index) + [str(year_to)]
     values = [total_from] + list(due_to.values) + [total_to]
@@ -189,7 +211,21 @@ def build_pdf(
     pdf.add_page()
     pdf.h1("2. Volume Decomposition")
     pdf.body("Annual split between unpromoted base volume and promotion-driven incremental volume:")
-    pdf.table(decomposition_summary, number_format="{:,.1f}")
+    pdf.image(_stacked_chart(decomposition_summary), w=pdf.w - pdf.l_margin - pdf.r_margin)
+    pdf.ln(2)
+    # Volumes in millions with short headers, so the columns stay readable.
+    short = pd.DataFrame({
+        "Actual (M)": decomposition_summary["Actual_EQ"] / 1e6,
+        "Model (M)": decomposition_summary["Predicted_EQ"] / 1e6,
+        "Base (M)": decomposition_summary["MMM_Base_EQ"] / 1e6,
+        "Incr. (M)": decomposition_summary["MMM_Promo_Incr_EQ"] / 1e6,
+        "Nielsen base": decomposition_summary["Nielsen_Base_EQ"] / 1e6,
+        "Model incr %": decomposition_summary["MMM_%_Incremental"],
+        "Nielsen incr %": decomposition_summary["Nielsen_%_Incremental"],
+    })
+    first = 16
+    other = (pdf.w - pdf.l_margin - pdf.r_margin - first) / len(short.columns)
+    pdf.table(short, col_widths=[first] + [other] * len(short.columns), number_format="{:,.1f}")
 
     pdf.h2(f"Year-over-Year Volume Bridge ({year_from} -> {year_to})")
     pdf.image(_waterfall_chart(due_to, total_from, total_to, year_from, year_to),
