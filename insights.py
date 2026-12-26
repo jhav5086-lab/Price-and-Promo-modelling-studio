@@ -51,6 +51,8 @@ def generate_insights(fit_result: dict, diagnostics: dict, due_to: pd.Series,
             "Distribution (ACV) barely moved over the uploaded history, so the model could not estimate a "
             "reliable distribution elasticity - this driver is excluded rather than assumed to be zero-impact."
         )
+    if abs(fit_result["coefs"]["log_acv"]) < 1e-6 and not diagnostics["acv_flat"]:
+        out.append("Distribution (ACV) varied over the uploaded history, but the data did not show volume rising with distribution, so its effect is held at zero. This does not mean distribution has no impact.")
     if diagnostics["comp_confounded"]:
         out.append(
             "Competitor price movements were too closely aligned with the overall time trend to separate a "
@@ -87,6 +89,8 @@ def generate_recommendations(fit_result: dict, diagnostics: dict, due_to: pd.Ser
     if diagnostics["acv_flat"]:
         out.append("If distribution gains/losses are part of the commercial plan, benchmark the expected volume "
                     "impact from external category norms or a pilot market - this model cannot supply that number.")
+    if abs(fit_result["coefs"]["log_acv"]) < 1e-6 and not diagnostics["acv_flat"]:
+        out.append("Check the ACV data against the source. If it is correct, estimate the distribution effect from a pilot market or category norms - this model cannot supply that number.")
     if diagnostics["comp_confounded"]:
         out.append("To genuinely measure competitor price sensitivity, collect data across multiple markets with "
                     "independent competitive pricing movement, or run a price-gap experiment.")
@@ -114,6 +118,8 @@ def generate_caveats(fit_result: dict, diagnostics: dict) -> list[str]:
     if diagnostics["acv_flat"]:
         out.append("Distribution (ACV) elasticity is NOT estimated from this data (insufficient historical "
                     "variation) and any ACV assumption entered in the scenario tool has zero effect on the output.")
+    if abs(fit_result["coefs"]["log_acv"]) < 1e-6 and not diagnostics["acv_flat"]:
+        out.append("Distribution (ACV) elasticity is held at zero because the data did not show a positive relationship, so any ACV assumption entered in the scenario tool has zero effect on the output.")
     if diagnostics["comp_confounded"]:
         out.append("Competitor price elasticity is NOT reliably estimated from this data (confounded with the "
                     "overall time trend) and any competitor price assumption entered has zero effect on the output.")
