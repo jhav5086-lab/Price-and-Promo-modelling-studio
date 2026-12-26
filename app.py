@@ -91,7 +91,12 @@ if uploaded is not None:
 elif use_sample:
     file_to_parse, file_name = open(SAMPLE_XLSX, "rb"), "sample_pos_data.xlsx"
 
+# Parse only when the data source changes, not on every rerun.
+data_id = None
 if file_to_parse is not None:
+    data_id = (file_name, uploaded.size) if uploaded is not None else "sample"
+
+if file_to_parse is not None and (use_sample or data_id != st.session_state.get("data_id")):
     try:
         raw_df = parse_pos_file(file_to_parse, file_name)
         df = engineer_features(raw_df)
@@ -99,6 +104,8 @@ if file_to_parse is not None:
         st.session_state["df_features"] = df
         st.session_state["diagnostics"] = diagnostics
         st.session_state["fit_result"] = None  # force refit on new data
+        st.session_state["data_id"] = data_id
+        st.session_state.pop("waterfall", None)  # drop results from the old data
         st.success(f"Parsed {len(df)} weeks of data ({df['week'].min().date()} → {df['week'].max().date()}).")
     except DataFormatError as e:
         st.error(f"Could not parse this file: {e}")
@@ -115,7 +122,8 @@ diagnostics = st.session_state["diagnostics"]
 # ----------------------------------------------------------------------------
 # FIT MODEL
 # ----------------------------------------------------------------------------
-if st.session_state["fit_result"] is None or st.sidebar.button("Refit model", use_container_width=True):
+refit = st.sidebar.button("Refit model", use_container_width=True)  # always render it
+if refit or st.session_state["fit_result"] is None:
     with st.spinner("Fitting model..."):
         st.session_state["fit_result"] = fit_model(df, alpha=manual_alpha, min_train_weeks=min_train_weeks)
 
