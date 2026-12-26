@@ -4,6 +4,9 @@ A Streamlit app for **Price & Promotion (P&P) / Revenue Growth Management modeli
 
 > ⚠️ This tool supports commercial judgment — it does not replace it. See **Caveats & Assumptions**, both in-app and in the generated PDF, before acting on any number it produces.
 
+🔗 **Live demo**: [jhav5086-lab-bnfphufbenjjwramg7x2sj.streamlit.app](https://jhav5086-lab-bnfphufbenjjwramg7x2sj.streamlit.app/)
+*(Free-tier hosting — if the app shows "This app has gone to sleep," just click to wake it up; it'll load within a few seconds.)*
+
 ---
 
 ## Features
