@@ -335,11 +335,20 @@ def simulate_scenario(
     sim_promo_price = sim_base_price * (1.0 - X_sim["promo_discount_pct"])
     sim_dollar_sales = (sim_base_eq * sim_base_price) + (sim_incr_eq * sim_promo_price)
 
-    baseline_total_eq = base_df["eq_vol"].sum()
-    baseline_dollar = base_df["dollar_sales"].sum()
-    baseline_mmm_base = np.exp(X_base.copy().assign(**{c: 0.0 for c in
-                        ["promo_discount_pct", "lag_promo_discount", "tpr_bww", "feat_bww", "disp_any_bww"]}).values @ coefs.values).sum()
-    baseline_mmm_incr = float(np.exp(X_base.values @ coefs.values).sum() - baseline_mmm_base)
+    # Baseline uses the same model and pricing formula as the simulation, so that
+    # "% Change" reflects only the scenario inputs (it is modelled, not actual sales).
+    X_base_zero_promo = X_base.copy()
+    X_base_zero_promo[["promo_discount_pct", "lag_promo_discount", "tpr_bww", "feat_bww", "disp_any_bww"]] = 0.0
+    base_total = np.exp(X_base.values @ coefs.values)
+    base_nopromo = np.exp(X_base_zero_promo.values @ coefs.values)
+    base_incr = base_total - base_nopromo
+    base_price = base_df["base_price_eq"]
+    base_promo_price = base_price * (1.0 - X_base["promo_discount_pct"])
+
+    baseline_mmm_base = base_nopromo.sum()
+    baseline_mmm_incr = float(base_incr.sum())
+    baseline_total_eq = base_total.sum()
+    baseline_dollar = ((base_nopromo * base_price) + (base_incr * base_promo_price)).sum()
 
     table = pd.DataFrame({
         "Baseline Period": [baseline_mmm_base, baseline_mmm_incr, baseline_total_eq,
